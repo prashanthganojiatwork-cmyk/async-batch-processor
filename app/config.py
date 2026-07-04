@@ -51,3 +51,11 @@ DEFAULT_MODEL: str = "meta-llama-3-8b-instruct"
 INFERENCE_ENDPOINT_URL: str = os.environ.get(
     "INFERENCE_ENDPOINT_URL", "https://api.together.xyz/v1/chat/completions"
 )
+
+# API key for the inference endpoint, sent as `Authorization: Bearer <key>`
+# by BackpressureController.execute. Defaults to an empty string, meaning
+# "no auth configured" — this works fine against unauthenticated
+# mocks/local endpoints, but should be set via the INFERENCE_API_KEY
+# environment variable for real providers (Together AI, OpenAI,
+# DigitalOcean's Gradient AI Platform serverless inference, etc.).
+INFERENCE_API_KEY: str = os.environ.get("INFERENCE_API_KEY", "")

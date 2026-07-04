@@ -81,6 +81,7 @@ class BackpressureController:
         jitter_factor: float = JITTER_FACTOR,
         signal_throttle: Optional[Callable[[], None]] = None,
         signal_recovery: Optional[Callable[[], None]] = None,
+        api_key: Optional[str] = None,
     ) -> None:
         self.endpoint_url = endpoint_url
         self.base_delay = base_delay
@@ -89,6 +90,7 @@ class BackpressureController:
         self.jitter_factor = jitter_factor
         self.signal_throttle: Callable[[], None] = signal_throttle or _noop
         self.signal_recovery: Callable[[], None] = signal_recovery or _noop
+        self.api_key = api_key
 
     async def execute(
         self, item: PromptItem, http_client: httpx.AsyncClient
@@ -98,14 +100,24 @@ class BackpressureController:
         Returns an `InferenceResult` on success, or a `FailureRecord` on
         exhausted retries or a permanent (non-429) 4xx response.
         """
-        payload = {"prompt": item.prompt, "model": item.model, **item.parameters}
+        # OpenAI-compatible Chat Completions request shape — matches
+        # OpenAI, Together AI, and DigitalOcean's Gradient AI Platform
+        # serverless inference endpoints, among most other providers.
+        payload = {
+            "model": item.model,
+            "messages": [{"role": "user", "content": item.prompt}],
+            **item.parameters,
+        }
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else None
         last_status: Optional[int] = None
         last_message: str = ""
 
         for attempt in range(self.max_retries + 1):
             start = time.monotonic()
             try:
-                response = await http_client.post(self.endpoint_url, json=payload)
+                response = await http_client.post(
+                    self.endpoint_url, json=payload, headers=headers
+                )
             except (httpx.TimeoutException, httpx.ConnectError, httpx.ConnectTimeout):
                 last_status = None
                 last_message = "connection timeout or error"
@@ -193,20 +205,32 @@ class BackpressureController:
     ) -> InferenceResult:
         """Build an InferenceResult from a 200 response.
 
-        Attempts to extract `response` text and `token_count` from a JSON
-        body (keys: "response"/"text" and "token_count"), falling back to
-        the raw response text and a naive whitespace-split word count.
+        Parses the OpenAI-compatible Chat Completions response shape:
+        `choices[0].message.content` for the text, and
+        `usage.completion_tokens` for the token count. Falls back to the
+        raw response text and a naive whitespace-split word count if the
+        body is missing, malformed, or omits these fields (some
+        OpenAI-compatible providers don't return `usage`).
         """
         text = response.text
-        token_count = len(text.split())
         try:
             body = response.json()
         except ValueError:
             body = None
 
         if isinstance(body, dict):
-            text = body.get("response") or body.get("text") or text
-            token_count = body.get("token_count", len(str(text).split()))
+            try:
+                text = body["choices"][0]["message"]["content"]
+            except (KeyError, IndexError, TypeError):
+                pass
+
+            usage = body.get("usage")
+            if isinstance(usage, dict) and "completion_tokens" in usage:
+                token_count = usage["completion_tokens"]
+            else:
+                token_count = len(str(text).split())
+        else:
+            token_count = len(text.split())
 
         return InferenceResult(
             item_index=item.index,

@@ -37,7 +37,7 @@ from uuid import UUID, uuid4
 
 import httpx
 
-from app.config import CHUNK_SIZE, MAX_CONCURRENCY, FLUSH_INTERVAL
+from app.config import CHUNK_SIZE, INFERENCE_API_KEY, MAX_CONCURRENCY, FLUSH_INTERVAL
 from app.models import ChunkResult, JobStatus, FailureRecord
 from app.models.enums import ErrorType
 from app.models.prompt import PromptItem
@@ -62,6 +62,7 @@ class JobManager:
         self,
         state_store: StateStore,
         endpoint_url: str,
+        api_key: Optional[str] = INFERENCE_API_KEY,
         max_concurrency: int = MAX_CONCURRENCY,
         chunk_size: int = CHUNK_SIZE,
         flush_interval: int = FLUSH_INTERVAL,
@@ -72,6 +73,7 @@ class JobManager:
     ) -> None:
         self._state_store = state_store
         self._endpoint_url = endpoint_url
+        self._api_key = api_key
         self._max_concurrency = max_concurrency
         self._chunk_size = chunk_size
         self._aggregator = ResultAggregator(state_store, flush_interval=flush_interval)
@@ -142,6 +144,7 @@ class JobManager:
             endpoint_url=self._endpoint_url,
             signal_throttle=pool.signal_throttle,
             signal_recovery=pool.signal_recovery,
+            api_key=self._api_key,
         )
 
         async with httpx.AsyncClient() as http_client:
@@ -209,7 +212,11 @@ if __name__ == "__main__":
         with respx.mock(assert_all_called=False) as mock_router:
             mock_router.post(endpoint_url).mock(
                 return_value=Response(
-                    200, json={"response": "mocked reply", "token_count": 2}
+                    200,
+                    json={
+                        "choices": [{"message": {"content": "mocked reply"}}],
+                        "usage": {"completion_tokens": 2},
+                    },
                 )
             )
 

@@ -22,7 +22,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.config import INFERENCE_ENDPOINT_URL
+from app.config import INFERENCE_API_KEY, INFERENCE_ENDPOINT_URL
 from app.models import JobRecord, JobStatus, StructuredReport
 from app.services.job_manager import JobManager
 from app.services.parser import EmptyBatchError, MalformedJSONError
@@ -32,7 +32,9 @@ router = APIRouter(prefix="/jobs")
 
 # Module-level singletons (POC — see module docstring).
 state_store = StateStore()
-job_manager = JobManager(state_store, endpoint_url=INFERENCE_ENDPOINT_URL)
+job_manager = JobManager(
+    state_store, endpoint_url=INFERENCE_ENDPOINT_URL, api_key=INFERENCE_API_KEY
+)
 
 
 class JobSubmitRequest(BaseModel):

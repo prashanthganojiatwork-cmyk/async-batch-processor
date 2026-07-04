@@ -26,12 +26,20 @@ pip install -e ".[dev]"
 
 ### Configure
 
-The worker pool calls an external LLM inference endpoint. Point it at your endpoint via
-an environment variable (it defaults to a Together AI-style placeholder URL, see
-`app/config.py`):
+The worker pool calls an external LLM inference endpoint using the OpenAI-compatible Chat
+Completions request/response schema (`{"model", "messages": [...]}` in, `choices[0].message.content`
+out). This is the same schema used by OpenAI, Together AI, DigitalOcean's Gradient AI
+Platform serverless inference endpoints, and most other providers — so pointing this at
+DigitalOcean (or swapping providers generally) is just a matter of setting the two env vars
+below to DO's endpoint URL and API key; no code changes needed.
+
+Point it at your endpoint and credentials via environment variables (the endpoint defaults
+to a Together AI-style placeholder URL, and the API key defaults to empty — no auth header
+sent — which works fine against unauthenticated mocks/local endpoints; see `app/config.py`):
 
 ```bash
 export INFERENCE_ENDPOINT_URL="https://your-inference-endpoint/v1/chat/completions"
+export INFERENCE_API_KEY="your-api-key"
 ```
 
 ### Run
