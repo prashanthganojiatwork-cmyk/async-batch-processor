@@ -9,6 +9,12 @@ from fastapi import FastAPI
 app = FastAPI(title="Async Batch Processor")
 
 
+@app.get("/health")
+async def health() -> dict[str, str]:
+    """Simple liveness check endpoint."""
+    return {"status": "ok"}
+
+
 if __name__ == "__main__":
     import uvicorn
 
