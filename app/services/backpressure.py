@@ -8,9 +8,17 @@ Implements Algorithm B from design.md:
       return base + jitter
 """
 
+import asyncio
 import random
+import time
+from typing import Callable, Optional, Union
 
-from app.config import BASE_DELAY, JITTER_FACTOR, MAX_DELAY
+import httpx
+
+from app.config import BASE_DELAY, JITTER_FACTOR, MAX_DELAY, MAX_RETRIES
+from app.models.enums import ErrorType
+from app.models.prompt import PromptItem
+from app.models.results import FailureRecord, InferenceResult
 
 
 def compute_delay(
@@ -38,6 +46,175 @@ def compute_delay(
     base = min(base_delay * (2**attempt), max_delay)
     jitter = random.uniform(0, jitter_factor * base)
     return base + jitter
+
+
+def _noop() -> None:
+    """Default no-op signal hook used when no Worker Pool is wired in."""
+
+
+class BackpressureController:
+    """Executes inference calls with retry/backoff per design.md Algorithm B.
+
+    On 429, retries with exponential backoff + jitter and invokes
+    ``signal_throttle()``. On 5xx (and connection/timeout errors), retries
+    with the same backoff without signaling throttle. On a permanent 4xx
+    (any non-429 4xx), fails immediately without retry. On success after
+    at least one retry, invokes ``signal_recovery()`` so a Worker Pool's
+    adaptive semaphore (task 8) can ramp concurrency back up.
+
+    Note on error_type choice for permanent 4xx: design.md's `ErrorType`
+    enum (rate_limit_exhausted, server_error, validation_error, timeout,
+    internal_error) has no dedicated "client_error" value. A permanent 4xx
+    from the inference endpoint is not a payload validation error (that is
+    reserved for malformed PromptItem records caught before dispatch — task
+    11.2), so `ErrorType.INTERNAL_ERROR` is used pragmatically here to mean
+    "unrecoverable error returned by the endpoint, not a rate limit and not
+    a retryable server error."
+    """
+
+    def __init__(
+        self,
+        endpoint_url: str,
+        base_delay: float = BASE_DELAY,
+        max_delay: float = MAX_DELAY,
+        max_retries: int = MAX_RETRIES,
+        jitter_factor: float = JITTER_FACTOR,
+        signal_throttle: Optional[Callable[[], None]] = None,
+        signal_recovery: Optional[Callable[[], None]] = None,
+    ) -> None:
+        self.endpoint_url = endpoint_url
+        self.base_delay = base_delay
+        self.max_delay = max_delay
+        self.max_retries = max_retries
+        self.jitter_factor = jitter_factor
+        self.signal_throttle: Callable[[], None] = signal_throttle or _noop
+        self.signal_recovery: Callable[[], None] = signal_recovery or _noop
+
+    async def execute(
+        self, item: PromptItem, http_client: httpx.AsyncClient
+    ) -> Union[InferenceResult, FailureRecord]:
+        """Invoke the inference endpoint for `item`, retrying per Algorithm B.
+
+        Returns an `InferenceResult` on success, or a `FailureRecord` on
+        exhausted retries or a permanent (non-429) 4xx response.
+        """
+        payload = {"prompt": item.prompt, "model": item.model, **item.parameters}
+        last_status: Optional[int] = None
+        last_message: str = ""
+
+        for attempt in range(self.max_retries + 1):
+            start = time.monotonic()
+            try:
+                response = await http_client.post(self.endpoint_url, json=payload)
+            except (httpx.TimeoutException, httpx.ConnectError, httpx.ConnectTimeout):
+                last_status = None
+                last_message = "connection timeout or error"
+                if attempt < self.max_retries:
+                    delay = compute_delay(
+                        attempt, self.base_delay, self.max_delay, self.jitter_factor
+                    )
+                    await self._sleep(delay)
+                    continue
+                return FailureRecord(
+                    item_index=item.index,
+                    error_type=ErrorType.TIMEOUT,
+                    http_status=None,
+                    message=last_message,
+                    attempts=attempt + 1,
+                )
+
+            latency_ms = (time.monotonic() - start) * 1000
+
+            if response.status_code == 200:
+                if attempt > 0:
+                    self.signal_recovery()
+                return self._parse_success(item, response, latency_ms)
+
+            last_status = response.status_code
+            last_message = response.text
+
+            if response.status_code == 429:
+                self.signal_throttle()
+                if attempt < self.max_retries:
+                    delay = compute_delay(
+                        attempt, self.base_delay, self.max_delay, self.jitter_factor
+                    )
+                    await self._sleep(delay)
+                    continue
+                return FailureRecord(
+                    item_index=item.index,
+                    error_type=ErrorType.RATE_LIMIT_EXHAUSTED,
+                    http_status=last_status,
+                    message=last_message,
+                    attempts=attempt + 1,
+                )
+
+            if response.status_code >= 500:
+                if attempt < self.max_retries:
+                    delay = compute_delay(
+                        attempt, self.base_delay, self.max_delay, self.jitter_factor
+                    )
+                    await self._sleep(delay)
+                    continue
+                return FailureRecord(
+                    item_index=item.index,
+                    error_type=ErrorType.SERVER_ERROR,
+                    http_status=last_status,
+                    message=last_message,
+                    attempts=attempt + 1,
+                )
+
+            # Permanent 4xx (not 429) — no retry. See class docstring for
+            # the ErrorType choice rationale.
+            return FailureRecord(
+                item_index=item.index,
+                error_type=ErrorType.INTERNAL_ERROR,
+                http_status=last_status,
+                message=last_message,
+                attempts=attempt + 1,
+            )
+
+        # Unreachable, but keeps type checkers satisfied.
+        return FailureRecord(
+            item_index=item.index,
+            error_type=ErrorType.SERVER_ERROR,
+            http_status=last_status,
+            message=last_message or "max_retries_exhausted",
+            attempts=self.max_retries + 1,
+        )
+
+    @staticmethod
+    async def _sleep(delay: float) -> None:
+        await asyncio.sleep(delay)
+
+    @staticmethod
+    def _parse_success(
+        item: PromptItem, response: httpx.Response, latency_ms: float
+    ) -> InferenceResult:
+        """Build an InferenceResult from a 200 response.
+
+        Attempts to extract `response` text and `token_count` from a JSON
+        body (keys: "response"/"text" and "token_count"), falling back to
+        the raw response text and a naive whitespace-split word count.
+        """
+        text = response.text
+        token_count = len(text.split())
+        try:
+            body = response.json()
+        except ValueError:
+            body = None
+
+        if isinstance(body, dict):
+            text = body.get("response") or body.get("text") or text
+            token_count = body.get("token_count", len(str(text).split()))
+
+        return InferenceResult(
+            item_index=item.index,
+            response=text,
+            model=item.model,
+            latency_ms=latency_ms,
+            token_count=token_count,
+        )
 
 
 if __name__ == "__main__":
