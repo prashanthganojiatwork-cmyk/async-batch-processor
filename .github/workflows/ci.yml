@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.9
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+
+      - name: Install dependencies
+        run: pip install -e ".[dev]"
+
+      - name: Lint (ruff)
+        run: ruff check app/
+
+      - name: Type check (mypy)
+        run: mypy app/
+
+      # NOTE: Per tasks.md, all pytest test tasks are currently marked
+      # optional/deferred (`*`) and have not been implemented yet. That means
+      # this step and the coverage gate below WILL currently fail (no tests
+      # to collect, 0% coverage) until those deferred test tasks are
+      # completed. This is intentional: the requirement (10.1-10.3) is a
+      # target of 80% coverage enforced by CI, and we're keeping the gate at
+      # the correct value rather than lowering it to make CI green. Expect
+      # this job to show red until the deferred property/unit test tasks are
+      # implemented.
+      - name: Test with coverage (pytest)
+        run: pytest --cov=app --cov-report=term --cov-fail-under=80
