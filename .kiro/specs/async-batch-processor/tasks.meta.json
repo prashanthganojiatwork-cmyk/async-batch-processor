@@ -1,0 +1,339 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "2.1 Create `app/main.py` with FastAPI app instance and a `GET /health` endpoint returning `{\"status\": \"ok\"}`": [
+      {
+        "executionId": "7732f02a-c352-430a-9b33-e704cefafc17",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783141789453
+      }
+    ],
+    "3.1 Create `sample_batch.json` with 1,000 sample `PromptItem` records (prompt, model, parameters)": [
+      {
+        "executionId": "2f299192-c056-4a73-b56a-5c63e5bdadbc",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783141982240
+      }
+    ],
+    "5.1 Implement `app/state_store.py` with `StateStore` class providing `create_job`, `get_job`, `update_progress(job_id, completed_delta, failed_delta)`, `flush_results(job_id, results_batch)`, `get_results(job_id)`, `transition_state(job_id, new_state)`": [
+      {
+        "executionId": "ba2ad878-28a9-41ad-bb08-f5b72f66873a",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783142181161
+      }
+    ],
+    "7.1 Implement `app/backpressure.py` with `compute_delay(attempt, base_delay, max_delay, jitter_factor) -> float` per the formula in design.md (`base = min(base_delay * 2**attempt, max_delay)`, `jitter = random.uniform(0, jitter_factor * base)`)": [
+      {
+        "executionId": "a01c810a-18ba-4acd-ba89-be254ccb4920",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783142347455
+      }
+    ],
+    "3.2 Implement `app/parser.py` with `stream_prompt_items(file_path) -> Iterator[PromptItem]` using `ijson.items()` for O(1)-memory streaming, falling back to `json.load()` for files under a size threshold (e.g. 10MB)": [
+      {
+        "executionId": "dc788353-1d27-450e-8d05-34eaaf71fb6c",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143184749
+      }
+    ],
+    "4.1 Implement `app/dispatcher.py` with `chunk_stream(items: Iterator[PromptItem], chunk_size: int) -> Iterator[List[PromptItem]]` that partitions a streamed iterator into chunks of `chunk_size` (last chunk may be smaller)": [
+      {
+        "executionId": "dc788353-1d27-450e-8d05-34eaaf71fb6c",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143362415
+      }
+    ],
+    "6. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542132
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143554049
+      }
+    ],
+    "7.3 Implement `BackpressureController.execute(item, http_client)` async method: calls inference endpoint via injected `httpx.AsyncClient`, retries on 429/5xx with `compute_delay`, returns `InferenceResult` on success, `FailureRecord` on exhausted retries or permanent 4xx": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542183
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143616863
+      }
+    ],
+    "8.1 Implement `app/worker_pool.py` with `WorkerPool` class wrapping an `asyncio.Semaphore`, exposing `current_concurrency`, `adjust_concurrency(new_limit)`, and `process_chunk(chunk, backpressure_controller, http_client) -> ChunkResult`": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542218
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143776611
+      }
+    ],
+    "8.3 Implement adaptive reduction/recovery logic per design.md Algorithm A: `signal_throttle()` halves concurrency after threshold consecutive 429s within the detection window (bounded by `MIN_CONCURRENCY`); `signal_recovery()` ramps concurrency back up linearly after a recovery window with no throttling": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542252
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783144045819
+      }
+    ],
+    "9. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542293
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783144406736
+      }
+    ],
+    "10.1 Implement `app/aggregator.py` with `ResultAggregator` class: `collect(job_id, item_index, result)` buffers in memory and flushes to `StateStore` every `flush_interval` items; `finalize(job_id) -> StructuredReport` flushes remaining buffer and compiles `{results, errors, metadata}`": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542329
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783144407780
+      }
+    ],
+    "11.1 Implement `app/job_manager.py` with `create_job(file_path, callback_url=None) -> Job_ID`: validates file existence (raises for 404 case), stores job record via `StateStore.create_job`, spawns `run_job` as an `asyncio.create_task`": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542369
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783144530678
+      }
+    ],
+    "11.2 Implement item-level validation error isolation: malformed/unparseable `PromptItem` entries are recorded as `FailureRecord(error_type=validation_error)` and skipped without invoking the inference endpoint": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542410
+      }
+    ],
+    "12.1 Extend `app/dispatcher.py` with a memory-aware dispatch loop: track process memory (e.g. via `resource` or `psutil`), pause putting new chunks into the prefetch queue when usage exceeds `MEMORY_CEILING * 0.9`, resume below `0.8 * MEMORY_CEILING`": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542460
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783144832024
+      }
+    ],
+    "13. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542496
+      }
+    ],
+    "14.1 Implement `POST /jobs` in `app/main.py`: accepts `{file_path, callback_url?}`, calls `JobManager.create_job`, returns `{job_id, status: \"queued\"}` with HTTP 202; returns 404 for missing file, 422 for malformed JSON or empty array (delegating to parser's exceptions)": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542528
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783145384782
+      }
+    ],
+    "14.2 Implement `GET /jobs/{id}/status` returning `{job_id, status, total, completed, failed, pending, created_at, completed_at?}`; returns 404 for unknown job ID": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542563
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783145392975
+      }
+    ],
+    "14.3 Implement `GET /jobs/{id}/download` returning the full `StructuredReport` for a completed job; returns 409 if job still processing, 404 if job ID unknown": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542601
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783145394014
+      }
+    ],
+    "14.4 Implement `GET /jobs` listing all jobs with status and progress counters (supports Web UI job list)": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542636
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783145393982
+      }
+    ],
+    "15. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542670
+      }
+    ],
+    "16.1 Create `static/index.html`, `static/app.js`, `static/style.css` implementing a single-page app: form to submit a `file_path` (max 1024 chars) via `POST /jobs`, job list fetched from `GET /jobs`, status polling every 3 seconds via `GET /jobs/{id}/status` until completed/failed, download button calling `GET /jobs/{id}/download`": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542708
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783145749349
+      }
+    ],
+    "16.2 Mount `static/` directory in `app/main.py` at root path `/` using FastAPI's `StaticFiles`": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542744
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783145921068
+      }
+    ],
+    "17. Checkpoint - Ensure all tests pass (end of Phase 1 POC)": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542778
+      }
+    ],
+    "18.1 Add `docs/phase2_extensions.md` describing the Streaming Persister (Requirement 8) and Webhook Notifier (Requirement 9) HLD from design.md: event subscription model (`chunk_completed`, `job_state_transition`), configuration flags (`ENABLE_STREAMING_PERSISTENCE`, `ENABLE_WEBHOOKS`), object key schema for DO Spaces, and webhook payload/HMAC schema": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542819
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783146125088
+      }
+    ],
+    "18.2 Add the event-emission hooks (no-op listener registry) to Result Aggregator and Job Manager so Phase 2 listeners can be registered without modifying core logic": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542869
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783146125353
+      }
+    ],
+    "19.1 Create `.github/workflows/ci.yml` running on push/PR: install dependencies, run `ruff` lint, run `mypy` type check, run `pytest` with coverage, fail build if coverage < 80% or any check fails": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542916
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783146379856
+      }
+    ],
+    "19.2 Extend `.github/workflows/ci.yml` (or add `deploy.yml`) with a deploy job gated on main-branch success: build Docker image from a new `Dockerfile`, push to DigitalOcean Container Registry, trigger rolling update via `doctl`, authenticating with the `DIGITALOCEAN_ACCESS_TOKEN` secret": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542951
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783146603834
+      }
+    ],
+    "19.3 Create `Dockerfile` for the FastAPI app (multi-stage build, non-root user, exposing the app port) used by the deploy step": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143542987
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783146380308
+      }
+    ],
+    "20.1 Create `README.md` with quickstart commands to run against `sample_batch.json`, full API endpoint documentation (request/response schemas for `/jobs`, `/jobs/{id}/status`, `/jobs/{id}/download`), an architecture flow diagram (ingestion → scatter pool → backpressure → gather), and a discussion of scaling thresholds/memory management for up to 500,000 items": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143543027
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783146718301
+      }
+    ],
+    "20.2 Add a `docs/deployment.md` section (or extend README) with the full numbered terminal command sequence: prerequisite CLI version checks (`git --version`, `gh --version`, `doctl version`, `docker --version`) and auth (`gh auth login`, `doctl auth init`), repo init (`git init`, `git add .`, `git commit -m \"initial commit\"`), GitHub repo creation (`gh repo create async-batch-processor --public --source=. --push`), secret configuration (`gh secret set DIGITALOCEAN_ACCESS_TOKEN`), push (`git push -u origin main`), and verification steps (`gh run list`, `curl` health check, `doctl apps list`)": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143543068
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783146719749
+      }
+    ],
+    "21. Final checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783143543148
+      },
+      {
+        "executionId": "0729cf6b-4d7c-43d6-86e4-b4a2b74f1695",
+        "chatSessionId": "sess_8777be99-e42d-4909-8903-9dfa4e247473",
+        "timestamp": 1783146888292
+      }
+    ]
+  }
+}

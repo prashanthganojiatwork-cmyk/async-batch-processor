@@ -15,7 +15,7 @@ This plan builds the Async Batch Processor incrementally, component by component
   - _Requirements: 2.5_
 
 - [ ] 2. Build FastAPI skeleton with health check
-  - [ ] 2.1 Create `app/main.py` with FastAPI app instance and a `GET /health` endpoint returning `{"status": "ok"}`
+  - [x] 2.1 Create `app/main.py` with FastAPI app instance and a `GET /health` endpoint returning `{"status": "ok"}`
     - Wire uvicorn entrypoint (`if __name__ == "__main__"`) so `uvicorn app.main:app --reload` runs the server
     - _Requirements: 1.1_
   - [ ]* 2.2 Write unit test for health endpoint
@@ -23,12 +23,12 @@ This plan builds the Async Batch Processor incrementally, component by component
     - _Requirements: 1.1_
 
 - [ ] 3. Implement sample batch file and streaming file parser
-  - [ ] 3.1 Create `sample_batch.json` with 1,000 sample `PromptItem` records (prompt, model, parameters)
+  - [x] 3.1 Create `sample_batch.json` with 1,000 sample `PromptItem` records (prompt, model, parameters)
     - Place at repository root for quickstart use
     - _Requirements: 11.1_
-  - [ ] 3.2 Implement `app/parser.py` with `stream_prompt_items(file_path) -> Iterator[PromptItem]` using `ijson.items()` for O(1)-memory streaming, falling back to `json.load()` for files under a size threshold (e.g. 10MB)
+  - [x] 3.2 Implement `app/services/parser.py` with `stream_prompt_items(file_path) -> Iterator[PromptItem]` using `ijson.items()` for O(1)-memory streaming, falling back to `json.load()` for files under a size threshold (e.g. 10MB)
     - Raise `FileNotFoundError` if path doesn't exist; raise a custom `MalformedJSONError` (capturing parse location) on invalid JSON; raise a custom `EmptyBatchError` on an empty array
-    - Runnable check: `python -m app.parser sample_batch.json` prints the count of parsed items
+    - Runnable check: `python -m app.services.parser sample_batch.json` prints the count of parsed items
     - _Requirements: 1.1, 1.3, 1.4, 1.5, 7.1_
   - [ ]* 3.3 Write property test for file validation correctness
     - **Property 8: File Validation Correctness**
@@ -39,8 +39,8 @@ This plan builds the Async Batch Processor incrementally, component by component
     - _Requirements: 1.3, 1.4, 1.5_
 
 - [ ] 4. Implement chunking logic in Chunk Dispatcher
-  - [ ] 4.1 Implement `app/dispatcher.py` with `chunk_stream(items: Iterator[PromptItem], chunk_size: int) -> Iterator[List[PromptItem]]` that partitions a streamed iterator into chunks of `chunk_size` (last chunk may be smaller)
-    - Runnable check: `python -m app.dispatcher sample_batch.json` prints number of chunks and per-chunk sizes
+  - [x] 4.1 Implement `app/services/dispatcher.py` with `chunk_stream(items: Iterator[PromptItem], chunk_size: int) -> Iterator[List[PromptItem]]` that partitions a streamed iterator into chunks of `chunk_size` (last chunk may be smaller)
+    - Runnable check: `python -m app.services.dispatcher sample_batch.json` prints number of chunks and per-chunk sizes
     - _Requirements: 2.1_
   - [ ]* 4.2 Write property test for chunking
     - **Property 1: Chunking Preserves All Items**
@@ -48,7 +48,7 @@ This plan builds the Async Batch Processor incrementally, component by component
     - Use Hypothesis to generate random item lists and chunk sizes; assert concatenation of chunks equals original list, all-but-last chunk has exact `chunk_size`, no duplication/omission
 
 - [ ] 5. Implement in-memory State Store
-  - [ ] 5.1 Implement `app/state_store.py` with `StateStore` class providing `create_job`, `get_job`, `update_progress(job_id, completed_delta, failed_delta)`, `flush_results(job_id, results_batch)`, `get_results(job_id)`, `transition_state(job_id, new_state)`
+  - [x] 5.1 Implement `app/state_store.py` with `StateStore` class providing `create_job`, `get_job`, `update_progress(job_id, completed_delta, failed_delta)`, `flush_results(job_id, results_batch)`, `get_results(job_id)`, `transition_state(job_id, new_state)`
     - Maintain `completed_items`, `failed_items`, and computed `pending_items = total - completed - failed` per `JobRecord`
     - Record `completed_at` timestamp on transition to `completed`
     - Runnable check: a small script `python -c` creating a job, updating progress, and printing the record demonstrates state transitions
@@ -61,18 +61,18 @@ This plan builds the Async Batch Processor incrementally, component by component
     - Job creation, `get_job` on missing ID returns `None`, completion timestamp set on transition to completed
     - _Requirements: 5.1, 5.2, 5.3_
 
-- [ ] 6. Checkpoint - Ensure all tests pass
+- [x] 6. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 7. Implement Backpressure Controller
-  - [ ] 7.1 Implement `app/backpressure.py` with `compute_delay(attempt, base_delay, max_delay, jitter_factor) -> float` per the formula in design.md (`base = min(base_delay * 2**attempt, max_delay)`, `jitter = random.uniform(0, jitter_factor * base)`)
+  - [x] 7.1 Implement `app/backpressure.py` with `compute_delay(attempt, base_delay, max_delay, jitter_factor) -> float` per the formula in design.md (`base = min(base_delay * 2**attempt, max_delay)`, `jitter = random.uniform(0, jitter_factor * base)`)
     - Runnable check: `python -m app.backpressure` prints the delay progression for attempts 0-4
     - _Requirements: 3.1, 3.2, 3.3_
   - [ ]* 7.2 Write property test for backoff delay correctness
     - **Property 4: Backoff Delay Correctness**
     - **Validates: Requirements 3.1, 3.2, 3.3**
     - Use Hypothesis to generate random attempt numbers and assert base component formula, jitter bound `[0, 0.25*base]`, total = base+jitter, and base is monotonically non-decreasing in `n`
-  - [ ] 7.3 Implement `BackpressureController.execute(item, http_client)` async method: calls inference endpoint via injected `httpx.AsyncClient`, retries on 429/5xx with `compute_delay`, returns `InferenceResult` on success, `FailureRecord` on exhausted retries or permanent 4xx
+  - [x] 7.3 Implement `BackpressureController.execute(item, http_client)` async method: calls inference endpoint via injected `httpx.AsyncClient`, retries on 429/5xx with `compute_delay`, returns `InferenceResult` on success, `FailureRecord` on exhausted retries or permanent 4xx
     - Signal hooks `signal_throttle()` / `signal_recovery()` as callables passed in (to be wired to Worker Pool's adaptive semaphore in task 8)
     - _Requirements: 3.1, 3.2, 3.4_
   - [ ]* 7.4 Write unit tests for Backpressure Controller
@@ -81,7 +81,7 @@ This plan builds the Async Batch Processor incrementally, component by component
     - _Requirements: 3.4_
 
 - [ ] 8. Implement Worker Pool with adaptive concurrency
-  - [ ] 8.1 Implement `app/worker_pool.py` with `WorkerPool` class wrapping an `asyncio.Semaphore`, exposing `current_concurrency`, `adjust_concurrency(new_limit)`, and `process_chunk(chunk, backpressure_controller, http_client) -> ChunkResult`
+  - [x] 8.1 Implement `app/worker_pool.py` with `WorkerPool` class wrapping an `asyncio.Semaphore`, exposing `current_concurrency`, `adjust_concurrency(new_limit)`, and `process_chunk(chunk, backpressure_controller, http_client) -> ChunkResult`
     - Bound simultaneous active inference calls to `current_concurrency`
     - Runnable check: `python -m app.worker_pool` with a mocked endpoint processes a small in-memory chunk and prints the `ChunkResult`
     - _Requirements: 2.2, 2.3_
@@ -89,7 +89,7 @@ This plan builds the Async Batch Processor incrementally, component by component
     - **Property 2: Concurrency Bound Invariant**
     - **Validates: Requirements 2.2**
     - Use Hypothesis to generate random task counts N and concurrency limits M with mock workers instrumented to track a shared "currently active" counter; assert the counter never exceeds M
-  - [ ] 8.3 Implement adaptive reduction/recovery logic per design.md Algorithm A: `signal_throttle()` halves concurrency after threshold consecutive 429s within the detection window (bounded by `MIN_CONCURRENCY`); `signal_recovery()` ramps concurrency back up linearly after a recovery window with no throttling
+  - [x] 8.3 Implement adaptive reduction/recovery logic per design.md Algorithm A: `signal_throttle()` halves concurrency after threshold consecutive 429s within the detection window (bounded by `MIN_CONCURRENCY`); `signal_recovery()` ramps concurrency back up linearly after a recovery window with no throttling
     - Wire these signals into `BackpressureController.execute` calls from task 7.3
     - _Requirements: 3.5_
   - [ ]* 8.4 Write property test for adaptive concurrency reduction
@@ -100,12 +100,12 @@ This plan builds the Async Batch Processor incrementally, component by component
     - Verify `adjust_concurrency` changes effective bound; verify chunk processing isolates individual item failures (integrates with task 9)
     - _Requirements: 2.2, 2.3_
 
-- [ ] 9. Checkpoint - Ensure all tests pass
+- [x] 9. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 10. Implement Result Aggregator with periodic flushing
-  - [ ] 10.1 Implement `app/aggregator.py` with `ResultAggregator` class: `collect(job_id, item_index, result)` buffers in memory and flushes to `StateStore` every `flush_interval` items; `finalize(job_id) -> StructuredReport` flushes remaining buffer and compiles `{results, errors, metadata}`
-    - Runnable check: `python -m app.aggregator` simulates collecting 250 mock results with flush_interval=100 and prints number of flush calls performed
+  - [x] 10.1 Implement `app/services/aggregator.py` with `ResultAggregator` class: `collect(job_id, result)` buffers in memory and flushes to `StateStore` every `flush_interval` items; `finalize(job_id) -> StructuredReport` flushes remaining buffer and compiles `{results, errors, metadata}`
+    - Runnable check: `python -m app.services.aggregator` simulates collecting 250 mock results with flush_interval=100 and prints number of flush calls performed
     - _Requirements: 4.3, 4.4, 7.2_
   - [ ]* 10.2 Write property test for result flush interval
     - **Property 9: Result Flush Interval**
@@ -121,82 +121,82 @@ This plan builds the Async Batch Processor incrementally, component by component
     - Use Hypothesis to generate random success/failure result sets; assert `len(results) + len(errors) == T`, every error entry has item_index/error_type/http_status/message, and no index appears in both results and errors
 
 - [ ] 11. Implement Job Manager and wire the processing pipeline
-  - [ ] 11.1 Implement `app/job_manager.py` with `create_job(file_path, callback_url=None) -> Job_ID`: validates file existence (raises for 404 case), stores job record via `StateStore.create_job`, spawns `run_job` as an `asyncio.create_task`
+  - [x] 11.1 Implement `app/job_manager.py` with `create_job(file_path, callback_url=None) -> Job_ID`: validates file existence (raises for 404 case), stores job record via `StateStore.create_job`, spawns `run_job` as an `asyncio.create_task`
     - `run_job(job_id)`: transitions `queued → processing`, delegates to Chunk Dispatcher → Worker Pool → Result Aggregator pipeline using `stream_prompt_items` + `chunk_stream` (limiting in-flight chunks to current + 1 prefetch per design.md Algorithm C), then transitions to `completed` (or `failed` if all items failed) via `finalize`
     - Runnable check: `python -m app.job_manager sample_batch.json` (with mocked LLM endpoint) runs a full job end-to-end and prints the final `StructuredReport` summary
     - _Requirements: 1.1, 1.2, 2.1, 2.3, 7.3_
-  - [ ] 11.2 Implement item-level validation error isolation: malformed/unparseable `PromptItem` entries are recorded as `FailureRecord(error_type=validation_error)` and skipped without invoking the inference endpoint
+  - [x] 11.2 Implement item-level validation error isolation: malformed/unparseable `PromptItem` entries are recorded as `FailureRecord(error_type=validation_error)` and skipped without invoking the inference endpoint
     - _Requirements: 4.2_
   - [ ]* 11.3 Write unit tests for Job Manager
     - Background processing returns immediately without blocking (mock a slow inference call and assert `create_job` returns quickly); job with all-failing items transitions to `failed`; job with mixed results transitions to `completed`
     - _Requirements: 1.2, 4.1_
 
 - [ ] 12. Implement memory ceiling enforcement in dispatch pipeline
-  - [ ] 12.1 Extend `app/dispatcher.py` with a memory-aware dispatch loop: track process memory (e.g. via `resource` or `psutil`), pause putting new chunks into the prefetch queue when usage exceeds `MEMORY_CEILING * 0.9`, resume below `0.8 * MEMORY_CEILING`
+  - [x] 12.1 Extend `app/dispatcher.py` with a memory-aware dispatch loop: track process memory (e.g. via `resource` or `psutil`), pause putting new chunks into the prefetch queue when usage exceeds `MEMORY_CEILING * 0.9`, resume below `0.8 * MEMORY_CEILING`
     - _Requirements: 7.3, 7.4_
   - [ ]* 12.2 Write unit test simulating memory ceiling pause/resume
     - Mock the memory reader to force a pause and verify dispatch halts, then verify it resumes when the mock reports lower usage
     - _Requirements: 7.4_
 
-- [ ] 13. Checkpoint - Ensure all tests pass
+- [x] 13. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 14. Implement REST API endpoints wiring Job Manager to FastAPI
-  - [ ] 14.1 Implement `POST /jobs` in `app/main.py`: accepts `{file_path, callback_url?}`, calls `JobManager.create_job`, returns `{job_id, status: "queued"}` with HTTP 202; returns 404 for missing file, 422 for malformed JSON or empty array (delegating to parser's exceptions)
+  - [x] 14.1 Implement `POST /jobs` in `app/routers/jobs.py`: accepts `{file_path, callback_url?}`, calls `JobManager.create_job`, returns `{job_id, status: "queued"}` with HTTP 202; returns 404 for missing file, 422 for malformed JSON or empty array (delegating to parser's exceptions)
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
-  - [ ] 14.2 Implement `GET /jobs/{id}/status` returning `{job_id, status, total, completed, failed, pending, created_at, completed_at?}`; returns 404 for unknown job ID
+  - [x] 14.2 Implement `GET /jobs/{id}/status` returning `{job_id, status, total, completed, failed, pending, created_at, completed_at?}`; returns 404 for unknown job ID
     - _Requirements: 5.1, 5.2_
-  - [ ] 14.3 Implement `GET /jobs/{id}/download` returning the full `StructuredReport` for a completed job; returns 409 if job still processing, 404 if job ID unknown
+  - [x] 14.3 Implement `GET /jobs/{id}/download` returning the full `StructuredReport` for a completed job; returns 409 if job still processing, 404 if job ID unknown
     - _Requirements: 6.1, 6.2, 6.3_
-  - [ ] 14.4 Implement `GET /jobs` listing all jobs with status and progress counters (supports Web UI job list)
+  - [x] 14.4 Implement `GET /jobs` listing all jobs with status and progress counters (supports Web UI job list)
     - _Requirements: 12.3_
   - [ ]* 14.5 Write integration tests for the full API flow
     - End-to-end: `POST /jobs` → poll `GET /jobs/{id}/status` → `GET /jobs/{id}/download`; 404/422/409 error paths; concurrent job submissions
     - Mock the LLM endpoint via `respx`
     - _Requirements: 1.1, 1.3, 1.4, 1.5, 5.2, 6.1, 6.2, 6.3_
 
-- [ ] 15. Checkpoint - Ensure all tests pass
+- [x] 15. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 16. Implement Web UI static SPA
-  - [ ] 16.1 Create `static/index.html`, `static/app.js`, `static/style.css` implementing a single-page app: form to submit a `file_path` (max 1024 chars) via `POST /jobs`, job list fetched from `GET /jobs`, status polling every 3 seconds via `GET /jobs/{id}/status` until completed/failed, download button calling `GET /jobs/{id}/download`
+  - [x] 16.1 Create `static/index.html`, `static/app.js`, `static/style.css` implementing a single-page app: form to submit a `file_path` (max 1024 chars) via `POST /jobs`, job list fetched from `GET /jobs`, status polling every 3 seconds via `GET /jobs/{id}/status` until completed/failed, download button calling `GET /jobs/{id}/download`
     - Display confirmation with returned `job_id` on successful submission; display error messages on network/non-2xx failures while preserving entered form data
     - _Requirements: 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 12.8_
-  - [ ] 16.2 Mount `static/` directory in `app/main.py` at root path `/` using FastAPI's `StaticFiles`
+  - [x] 16.2 Mount `static/` directory in `app/main.py` at root path `/` using FastAPI's `StaticFiles`
     - Runnable check: `uvicorn app.main:app` then open `http://localhost:8000/` to submit a job and watch status update
     - _Requirements: 12.1_
   - [ ]* 16.3 Write integration test verifying static files are served at root and that `index.html` references the API endpoints correctly
     - _Requirements: 12.1_
 
-- [ ] 17. Checkpoint - Ensure all tests pass (end of Phase 1 POC)
+- [x] 17. Checkpoint - Ensure all tests pass (end of Phase 1 POC)
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 18. Document Phase 2 extension points (HLD only, no implementation)
-  - [ ] 18.1 Add `docs/phase2_extensions.md` describing the Streaming Persister (Requirement 8) and Webhook Notifier (Requirement 9) HLD from design.md: event subscription model (`chunk_completed`, `job_state_transition`), configuration flags (`ENABLE_STREAMING_PERSISTENCE`, `ENABLE_WEBHOOKS`), object key schema for DO Spaces, and webhook payload/HMAC schema
+  - [x] 18.1 Add `docs/phase2_extensions.md` describing the Streaming Persister (Requirement 8) and Webhook Notifier (Requirement 9) HLD from design.md: event subscription model (`chunk_completed`, `job_state_transition`), configuration flags (`ENABLE_STREAMING_PERSISTENCE`, `ENABLE_WEBHOOKS`), object key schema for DO Spaces, and webhook payload/HMAC schema
     - Include the Phase 2 mermaid diagrams from design.md for reference
     - _Requirements: 8.1, 8.2, 8.3, 8.4, 9.1, 9.2, 9.3, 9.4_
-  - [ ] 18.2 Add the event-emission hooks (no-op listener registry) to Result Aggregator and Job Manager so Phase 2 listeners can be registered without modifying core logic
+  - [x] 18.2 Add the event-emission hooks (no-op listener registry) to Result Aggregator and Job Manager so Phase 2 listeners can be registered without modifying core logic
     - `ResultAggregator` emits `chunk_completed(chunk_result)`; `JobManager` emits `job_state_transition(job_id, old_state, new_state)`; both accept optional listener registration functions, defaulting to an empty listener list (no behavior change when unregistered)
     - _Requirements: 8.1, 9.2_
   - [ ]* 18.3 Write unit tests verifying the listener registry hooks fire on chunk completion and state transitions without altering core behavior when no listeners are registered
     - _Requirements: 8.1, 9.2_
 
 - [ ] 19. Implement CI/CD pipeline
-  - [ ] 19.1 Create `.github/workflows/ci.yml` running on push/PR: install dependencies, run `ruff` lint, run `mypy` type check, run `pytest` with coverage, fail build if coverage < 80% or any check fails
+  - [x] 19.1 Create `.github/workflows/ci.yml` running on push/PR: install dependencies, run `ruff` lint, run `mypy` type check, run `pytest` with coverage, fail build if coverage < 80% or any check fails
     - _Requirements: 10.1, 10.2, 10.3_
-  - [ ] 19.2 Extend `.github/workflows/ci.yml` (or add `deploy.yml`) with a deploy job gated on main-branch success: build Docker image from a new `Dockerfile`, push to DigitalOcean Container Registry, trigger rolling update via `doctl`, authenticating with the `DIGITALOCEAN_ACCESS_TOKEN` secret
+  - [x] 19.2 Extend `.github/workflows/ci.yml` (or add `deploy.yml`) with a deploy job gated on main-branch success: build Docker image from a new `Dockerfile`, push to DigitalOcean Container Registry, trigger rolling update via `doctl`, authenticating with the `DIGITALOCEAN_ACCESS_TOKEN` secret
     - _Requirements: 10.4, 10.5, 10.6_
-  - [ ] 19.3 Create `Dockerfile` for the FastAPI app (multi-stage build, non-root user, exposing the app port) used by the deploy step
+  - [x] 19.3 Create `Dockerfile` for the FastAPI app (multi-stage build, non-root user, exposing the app port) used by the deploy step
     - _Requirements: 10.6_
 
 - [ ] 20. Write documentation and repository setup instructions
-  - [ ] 20.1 Create `README.md` with quickstart commands to run against `sample_batch.json`, full API endpoint documentation (request/response schemas for `/jobs`, `/jobs/{id}/status`, `/jobs/{id}/download`), an architecture flow diagram (ingestion → scatter pool → backpressure → gather), and a discussion of scaling thresholds/memory management for up to 500,000 items
+  - [x] 20.1 Create `README.md` with quickstart commands to run against `sample_batch.json`, full API endpoint documentation (request/response schemas for `/jobs`, `/jobs/{id}/status`, `/jobs/{id}/download`), an architecture flow diagram (ingestion → scatter pool → backpressure → gather), and a discussion of scaling thresholds/memory management for up to 500,000 items
     - _Requirements: 11.1, 11.2, 11.3, 11.4_
-  - [ ] 20.2 Add a `docs/deployment.md` section (or extend README) with the full numbered terminal command sequence: prerequisite CLI version checks (`git --version`, `gh --version`, `doctl version`, `docker --version`) and auth (`gh auth login`, `doctl auth init`), repo init (`git init`, `git add .`, `git commit -m "initial commit"`), GitHub repo creation (`gh repo create async-batch-processor --public --source=. --push`), secret configuration (`gh secret set DIGITALOCEAN_ACCESS_TOKEN`), push (`git push -u origin main`), and verification steps (`gh run list`, `curl` health check, `doctl apps list`)
+  - [x] 20.2 Add a `docs/deployment.md` section (or extend README) with the full numbered terminal command sequence: prerequisite CLI version checks (`git --version`, `gh --version`, `doctl version`, `docker --version`) and auth (`gh auth login`, `doctl auth init`), repo init (`git init`, `git add .`, `git commit -m "initial commit"`), GitHub repo creation (`gh repo create async-batch-processor --public --source=. --push`), secret configuration (`gh secret set DIGITALOCEAN_ACCESS_TOKEN`), push (`git push -u origin main`), and verification steps (`gh run list`, `curl` health check, `doctl apps list`)
     - Include troubleshooting guidance: `gh run view --log-failed`, `gh secret list`, `doctl registry login`
     - _Requirements: 13.1, 13.2, 13.3, 13.4, 13.5, 13.6, 13.7, 13.8, 13.9_
 
-- [ ] 21. Final checkpoint - Ensure all tests pass
+- [x] 21. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
