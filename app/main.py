@@ -6,11 +6,12 @@ tasks (see task 2 and task 14 in tasks.md).
 
 from fastapi import FastAPI
 
-from app.routers import health
+from app.routers import health, jobs
 
 app = FastAPI(title="Async Batch Processor")
 
 app.include_router(health.router)
+app.include_router(jobs.router)
 
 
 if __name__ == "__main__":

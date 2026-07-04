@@ -5,6 +5,8 @@ Worker Pool adaptive concurrency, Backpressure Controller, Result Aggregator,
 and memory ceiling enforcement).
 """
 
+import os
+
 # Chunk Dispatcher: number of PromptItems per chunk (design.md Algorithm C)
 CHUNK_SIZE: int = 500
 
@@ -41,3 +43,11 @@ MEMORY_CEILING: int = 512 * 1024 * 1024
 
 # Default Inference_Endpoint target model (Requirement 2.5)
 DEFAULT_MODEL: str = "meta-llama-3-8b-instruct"
+
+# Inference endpoint URL used by JobManager/BackpressureController to reach
+# the LLM inference API. This is a placeholder for the POC — override via
+# the INFERENCE_ENDPOINT_URL environment variable for real usage (e.g.
+# pointing at Together AI, an internal gateway, etc.).
+INFERENCE_ENDPOINT_URL: str = os.environ.get(
+    "INFERENCE_ENDPOINT_URL", "https://api.together.xyz/v1/chat/completions"
+)

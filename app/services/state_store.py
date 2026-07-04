@@ -76,6 +76,10 @@ class StateStore:
         """Return the JobRecord for job_id, or None if it doesn't exist."""
         return self._jobs.get(job_id)
 
+    def list_jobs(self) -> List[JobRecord]:
+        """Return all known JobRecords (for GET /jobs listing)."""
+        return list(self._jobs.values())
+
     def update_progress(
         self, job_id: UUID, completed_delta: int = 0, failed_delta: int = 0
     ) -> JobRecord:
