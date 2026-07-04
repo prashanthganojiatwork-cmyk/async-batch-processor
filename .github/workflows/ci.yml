@@ -37,3 +37,61 @@ jobs:
       # implemented.
       - name: Test with coverage (pytest)
         run: pytest --cov=app --cov-report=term --cov-fail-under=80
+
+  # ---------------------------------------------------------------------
+  # Deploy (POC template)
+  # ---------------------------------------------------------------------
+  # This job only runs after `ci` succeeds, and only for pushes to `main`
+  # (never for pull requests). It builds the Docker image, pushes it to a
+  # DigitalOcean Container Registry (DOCR), and triggers a rolling
+  # deployment of a DigitalOcean App Platform app.
+  #
+  # Before this job will actually work in your own DigitalOcean account you
+  # must:
+  #   1. Create a DOCR registry and replace the `<YOUR_REGISTRY_NAME>`
+  #      placeholder below with its name.
+  #   2. Create (or already have) a DO App Platform app and set its App ID
+  #      as the `DIGITALOCEAN_APP_ID` repository secret.
+  #   3. Create a DigitalOcean API token with read/write access and set it
+  #      as the `DIGITALOCEAN_ACCESS_TOKEN` repository secret
+  #      (Settings -> Secrets and variables -> Actions).
+  deploy:
+    needs: ci
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install doctl
+        uses: digitalocean/action-doctl@v2
+        with:
+          # Requires the DIGITALOCEAN_ACCESS_TOKEN secret to be configured
+          # in the repository settings (Settings -> Secrets and variables
+          # -> Actions -> New repository secret).
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Log in to DigitalOcean Container Registry
+        run: doctl registry login --expiry-seconds 1200
+
+      - name: Build Docker image
+        run: |
+          # NOTE: replace <YOUR_REGISTRY_NAME> with your actual DOCR
+          # registry name (e.g. `doctl registry create <name>` or check the
+          # DO control panel) before this step will push successfully.
+          docker build -t registry.digitalocean.com/<YOUR_REGISTRY_NAME>/async-batch-processor:${{ github.sha }} .
+
+      - name: Push Docker image
+        run: |
+          docker push registry.digitalocean.com/<YOUR_REGISTRY_NAME>/async-batch-processor:${{ github.sha }}
+
+      - name: Trigger rolling deploy (App Platform)
+        run: |
+          # Requires the DIGITALOCEAN_APP_ID secret to be set to the App
+          # Platform app's ID (visible in the DO control panel or via
+          # `doctl apps list`). This triggers a new deployment of the app,
+          # which will pull the freshly pushed image tag once the app spec
+          # is configured to track it (e.g. via `${GITHUB_SHA}` tag or a
+          # `latest`/deploy-on-push registry integration).
+          doctl apps create-deployment ${{ secrets.DIGITALOCEAN_APP_ID }}
