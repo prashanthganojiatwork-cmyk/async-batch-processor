@@ -390,6 +390,42 @@ BackpressureState:
 
 ---
 
+### Project Structure
+
+```
+app/
+├── __init__.py
+├── main.py                  # FastAPI app instance, startup, static mount
+├── config.py                # Settings/constants (CHUNK_SIZE, MAX_CONCURRENCY, etc.)
+├── routers/
+│   ├── __init__.py
+│   ├── health.py            # GET /health
+│   └── jobs.py               # POST /jobs, GET /jobs/{id}/status, GET /jobs/{id}/download, GET /jobs
+├── models/
+│   ├── __init__.py
+│   ├── enums.py              # JobStatus, ErrorType
+│   ├── job.py                 # JobRecord
+│   ├── prompt.py              # PromptItem
+│   └── results.py             # InferenceResult, FailureRecord, ChunkResult, StructuredReport, BackpressureState
+├── services/
+│   ├── __init__.py
+│   ├── state_store.py         # StateStore
+│   ├── backpressure.py        # compute_delay, BackpressureController
+│   ├── parser.py               # stream_prompt_items
+│   ├── dispatcher.py           # chunk_stream, memory-aware dispatch
+│   ├── worker_pool.py          # WorkerPool
+│   ├── aggregator.py           # ResultAggregator
+│   └── job_manager.py          # JobManager
+├── static/                    # Web UI SPA (Phase 1, later task)
+├── tests/
+requirements.txt                # Pinned runtime + dev dependencies
+.env.example                    # Example environment variables for config.py Settings
+```
+
+Routers depend only on services; services depend on models and config; models have no internal dependencies. This layering keeps imports strictly downward (routers → services → models/config), avoiding circular imports.
+
+---
+
 ### Algorithm Deep Dives
 
 #### A. Concurrency Control — Adaptive Semaphore
