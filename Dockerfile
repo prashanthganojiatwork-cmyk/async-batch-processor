@@ -44,6 +44,7 @@ COPY --from=builder /install /usr/local
 # Copy application code and static assets needed at runtime.
 COPY app ./app
 COPY static ./static
+COPY sample_batch.json ./sample_batch.json
 
 # Ensure the non-root user owns the application directory.
 RUN chown -R appuser:appuser /app
