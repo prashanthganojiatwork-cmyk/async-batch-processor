@@ -24,7 +24,6 @@ import sys
 from typing import AsyncIterator, Iterator, List, TypeVar
 
 from app.config import CHUNK_SIZE, MEMORY_CEILING
-from app.models import PromptItem
 from app.services.parser import stream_prompt_items
 
 T = TypeVar("T")
