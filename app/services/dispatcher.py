@@ -18,10 +18,12 @@ original sequence, every chunk but possibly the last has exactly
 
 from __future__ import annotations
 
+import asyncio
+import resource
 import sys
-from typing import Iterator, List, TypeVar
+from typing import AsyncIterator, Iterator, List, TypeVar
 
-from app.config import CHUNK_SIZE
+from app.config import CHUNK_SIZE, MEMORY_CEILING
 from app.models import PromptItem
 from app.services.parser import stream_prompt_items
 
@@ -59,6 +61,65 @@ def chunk_stream(items: Iterator[T], chunk_size: int) -> Iterator[List[T]]:
             yield chunk
             chunk = []
     if chunk:
+        yield chunk
+
+
+def get_process_memory_bytes() -> int:
+    """Return the current process's peak resident set size, in bytes.
+
+    Uses `resource.getrusage(resource.RUSAGE_SELF).ru_maxrss`, which is
+    reported in kilobytes on Linux but bytes on macOS (BSD-derived
+    platforms) — a well-known stdlib inconsistency. This normalizes both
+    to bytes so callers (the memory ceiling check in design.md Algorithm C)
+    can compare directly against `MEMORY_CEILING` regardless of platform.
+
+    Chosen over `psutil` to avoid adding a new dependency (`psutil` is not
+    listed in pyproject.toml) — `resource` is stdlib and sufficient for the
+    POC's coarse-grained pause/resume gate.
+    """
+    ru_maxrss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    if sys.platform == "darwin":
+        return ru_maxrss  # already bytes on macOS
+    return ru_maxrss * 1024  # kilobytes on Linux and most other platforms
+
+
+async def memory_aware_chunk_stream(
+    items: Iterator[T],
+    chunk_size: int,
+    memory_ceiling: int = MEMORY_CEILING,
+) -> AsyncIterator[List[T]]:
+    """Async wrapper around `chunk_stream` enforcing the memory ceiling.
+
+    Implements design.md Algorithm C's "Memory Ceiling Enforcement": before
+    yielding each chunk produced by the pure `chunk_stream` generator, checks
+    current process memory usage. If usage exceeds `memory_ceiling * 0.9`,
+    dispatch of the chunk is paused (looping on `asyncio.sleep(1)`) until
+    usage drops back below `memory_ceiling * 0.8`, at which point the chunk
+    is yielded and the next chunk is produced.
+
+    This is a lightweight pause/resume gate in front of `chunk_stream`, not a
+    full prefetch-queue rewrite — `chunk_stream` remains the pure,
+    synchronous partitioning function (Property 1); this wrapper only adds
+    the memory-aware pacing described in Algorithm C.
+    """
+    pause_ceiling = memory_ceiling * 0.9
+    resume_ceiling = memory_ceiling * 0.8
+
+    for chunk in chunk_stream(items, chunk_size):
+        usage = get_process_memory_bytes()
+        if usage > pause_ceiling:
+            print(
+                f"[dispatcher] memory ceiling exceeded "
+                f"({usage} bytes > {pause_ceiling:.0f} bytes); "
+                f"pausing dispatch..."
+            )
+            while usage > resume_ceiling:
+                await asyncio.sleep(1)
+                usage = get_process_memory_bytes()
+            print(
+                f"[dispatcher] memory usage recovered "
+                f"({usage} bytes <= {resume_ceiling:.0f} bytes); resuming dispatch"
+            )
         yield chunk
 
 

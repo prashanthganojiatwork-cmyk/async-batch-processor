@@ -43,7 +43,7 @@ from app.models.enums import ErrorType
 from app.models.prompt import PromptItem
 from app.services.aggregator import ResultAggregator
 from app.services.backpressure import BackpressureController
-from app.services.dispatcher import chunk_stream
+from app.services.dispatcher import memory_aware_chunk_stream
 from app.services.parser import InvalidPromptItem, stream_prompt_items
 from app.services.state_store import StateStore
 from app.services.worker_pool import WorkerPool
@@ -125,7 +125,8 @@ class JobManager:
         async with httpx.AsyncClient() as http_client:
             try:
                 items = stream_prompt_items(file_path)
-                for chunk_index, raw_chunk in enumerate(chunk_stream(items, self._chunk_size)):
+                chunk_index = 0
+                async for raw_chunk in memory_aware_chunk_stream(items, self._chunk_size):
                     valid_chunk: List[PromptItem] = []
                     for entry in raw_chunk:
                         if isinstance(entry, InvalidPromptItem):
@@ -152,6 +153,8 @@ class JobManager:
                             self._aggregator.collect(job_id, success)
                         for failure in chunk_result.failures:
                             self._aggregator.collect(job_id, failure)
+
+                    chunk_index += 1
             finally:
                 self._aggregator.finalize(job_id)
 
