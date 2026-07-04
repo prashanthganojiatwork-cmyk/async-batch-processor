@@ -17,6 +17,21 @@ MAX_DELAY: float = 60.0
 MAX_RETRIES: int = 5
 JITTER_FACTOR: float = 0.25
 
+# Worker Pool adaptive concurrency (design.md Algorithm A)
+# Floor below which effective concurrency will never be reduced.
+MIN_CONCURRENCY: int = 2
+# Number of throttle (429) signals within THROTTLE_WINDOW_SECONDS required
+# to trigger a concurrency halving.
+THROTTLE_THRESHOLD: int = 3
+# Sliding window (seconds) over which throttle signals are counted toward
+# THROTTLE_THRESHOLD.
+THROTTLE_WINDOW_SECONDS: float = 5.0
+# Duration (seconds) with no throttle signals required before concurrency
+# is allowed to ramp back up.
+RECOVERY_WINDOW_SECONDS: float = 60.0
+# Number of concurrency slots added per recovery step (linear ramp).
+RECOVERY_STEP: int = 2
+
 # Result Aggregator: number of results buffered before flushing to State Store
 FLUSH_INTERVAL: int = 100
 
