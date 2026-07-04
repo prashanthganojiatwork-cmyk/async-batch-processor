@@ -19,14 +19,16 @@ original sequence, every chunk but possibly the last has exactly
 from __future__ import annotations
 
 import sys
-from typing import Iterator, List
+from typing import Iterator, List, TypeVar
 
 from app.config import CHUNK_SIZE
 from app.models import PromptItem
 from app.services.parser import stream_prompt_items
 
+T = TypeVar("T")
 
-def chunk_stream(items: Iterator[PromptItem], chunk_size: int) -> Iterator[List[PromptItem]]:
+
+def chunk_stream(items: Iterator[T], chunk_size: int) -> Iterator[List[T]]:
     """Partition a stream of PromptItems into chunks of at most `chunk_size`.
 
     Pure partitioning: consumes `items` lazily and yields lists of exactly
@@ -50,7 +52,7 @@ def chunk_stream(items: Iterator[PromptItem], chunk_size: int) -> Iterator[List[
     if chunk_size < 1:
         raise ValueError(f"chunk_size must be >= 1, got {chunk_size}")
 
-    chunk: List[PromptItem] = []
+    chunk: List[T] = []
     for item in items:
         chunk.append(item)
         if len(chunk) == chunk_size:

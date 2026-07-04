@@ -16,7 +16,8 @@ from __future__ import annotations
 import json
 import os
 import sys
-from typing import Any, Dict, Iterator
+from dataclasses import dataclass
+from typing import Any, Dict, Iterator, Union
 
 import ijson
 
@@ -49,6 +50,25 @@ class EmptyBatchError(Exception):
     """Raised when the batch file parses to a JSON array with zero items."""
 
 
+@dataclass
+class InvalidPromptItem:
+    """Marker yielded in place of a PromptItem when a raw record is malformed.
+
+    Per design.md's Error Handling table ("Item validation failure ... Skip
+    inference, record error") and task 11.2 (item-level validation error
+    isolation), a single malformed record (e.g. missing/wrong-typed
+    "prompt") must not abort the whole stream. `stream_prompt_items` catches
+    per-item construction errors and yields this sentinel instead of raising,
+    so downstream consumers (e.g. `app.services.job_manager`) can record a
+    `FailureRecord(error_type=ErrorType.VALIDATION_ERROR)` for this index
+    without ever invoking the inference endpoint, then continue with the
+    rest of the batch.
+    """
+
+    index: int
+    message: str
+
+
 def _item_to_prompt_item(index: int, raw_item: Dict[str, Any]) -> PromptItem:
     """Build a PromptItem from a raw dict, assigning its 0-based index."""
     return PromptItem(
@@ -59,7 +79,9 @@ def _item_to_prompt_item(index: int, raw_item: Dict[str, Any]) -> PromptItem:
     )
 
 
-def stream_prompt_items(file_path: str) -> Iterator[PromptItem]:
+def stream_prompt_items(
+    file_path: str,
+) -> Iterator[Union[PromptItem, InvalidPromptItem]]:
     """Stream `PromptItem` records from a batch JSON file.
 
     Uses `ijson.items(f, "item")` for O(1)-memory streaming (design.md
@@ -71,7 +93,11 @@ def stream_prompt_items(file_path: str) -> Iterator[PromptItem]:
         file_path: Path to the batch JSON file (must be a top-level array).
 
     Yields:
-        PromptItem instances, `index` set to the item's 0-based position.
+        PromptItem instances, `index` set to the item's 0-based position,
+        or an `InvalidPromptItem(index, message)` sentinel for a raw record
+        that fails to construct (e.g. missing "prompt" field) — per task
+        11.2, such records must not raise and abort the whole stream, since
+        that would take down every other item in the batch as well.
 
     Raises:
         FileNotFoundError: If `file_path` does not exist.
@@ -94,7 +120,10 @@ def stream_prompt_items(file_path: str) -> Iterator[PromptItem]:
             raise EmptyBatchError(f"Batch file contains no items: {file_path}")
 
         for index, raw_item in enumerate(raw_items):
-            yield _item_to_prompt_item(index, raw_item)
+            try:
+                yield _item_to_prompt_item(index, raw_item)
+            except (KeyError, TypeError, ValueError) as exc:
+                yield InvalidPromptItem(index=index, message=str(exc))
         return
 
     # Large-file path: stream via ijson to bound memory usage.
@@ -103,7 +132,10 @@ def stream_prompt_items(file_path: str) -> Iterator[PromptItem]:
         try:
             for index, raw_item in enumerate(ijson.items(f, "item")):
                 count += 1
-                yield _item_to_prompt_item(index, raw_item)
+                try:
+                    yield _item_to_prompt_item(index, raw_item)
+                except (KeyError, TypeError, ValueError) as exc:
+                    yield InvalidPromptItem(index=index, message=str(exc))
         except ijson.JSONError as exc:
             offset = getattr(exc, "pos", None)
             raise MalformedJSONError(str(exc), line=None, column=offset) from exc
