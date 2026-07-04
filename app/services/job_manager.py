@@ -32,13 +32,13 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from typing import List, Optional, Set
+from typing import Callable, List, Optional, Set
 from uuid import UUID, uuid4
 
 import httpx
 
 from app.config import CHUNK_SIZE, MAX_CONCURRENCY, FLUSH_INTERVAL
-from app.models import JobStatus, FailureRecord
+from app.models import ChunkResult, JobStatus, FailureRecord
 from app.models.enums import ErrorType
 from app.models.prompt import PromptItem
 from app.services.aggregator import ResultAggregator
@@ -65,16 +65,38 @@ class JobManager:
         max_concurrency: int = MAX_CONCURRENCY,
         chunk_size: int = CHUNK_SIZE,
         flush_interval: int = FLUSH_INTERVAL,
+        on_chunk_completed: Optional[Callable[[ChunkResult], None]] = None,
+        on_job_state_transition: Optional[
+            Callable[[UUID, JobStatus, JobStatus], None]
+        ] = None,
     ) -> None:
         self._state_store = state_store
         self._endpoint_url = endpoint_url
         self._max_concurrency = max_concurrency
         self._chunk_size = chunk_size
         self._aggregator = ResultAggregator(state_store, flush_interval=flush_interval)
+        # Phase 2 extension hooks (see docs/phase2_extensions.md). Both
+        # default to None, in which case they are never invoked and Phase 1
+        # behavior is unchanged. `on_chunk_completed` lives here (rather than
+        # in ResultAggregator) because JobManager is the component that
+        # actually holds ChunkResult objects; ResultAggregator.collect()
+        # only ever sees individual InferenceResult/FailureRecord entries.
+        self._on_chunk_completed = on_chunk_completed
+        self._on_job_state_transition = on_job_state_transition
         # Keep strong references to background tasks so they aren't
         # garbage-collected mid-flight (asyncio best practice for
         # fire-and-forget tasks).
         self._background_tasks: Set["asyncio.Task[None]"] = set()
+
+    def _transition_state(self, job_id: UUID, new_state: JobStatus) -> None:
+        """Transition job state in the StateStore and fire the optional
+        `job_state_transition` listener (Phase 2 extension hook).
+        """
+        job = self._state_store.get_job(job_id)
+        old_state = job.status if job is not None else JobStatus.QUEUED
+        self._state_store.transition_state(job_id, new_state)
+        if self._on_job_state_transition is not None:
+            self._on_job_state_transition(job_id, old_state, new_state)
 
     async def create_job(self, file_path: str, callback_url: Optional[str] = None) -> UUID:
         """Validate the batch file, store a job record, and start processing.
@@ -113,7 +135,7 @@ class JobManager:
         a lazy generator, so only one materialized chunk is ever held at a
         time here, satisfying that bound), and finalizes the job when done.
         """
-        self._state_store.transition_state(job_id, JobStatus.PROCESSING)
+        self._transition_state(job_id, JobStatus.PROCESSING)
 
         pool = WorkerPool(max_concurrency=self._max_concurrency)
         controller = BackpressureController(
@@ -149,6 +171,8 @@ class JobManager:
                         chunk_result = await pool.process_chunk(
                             valid_chunk, controller, http_client, chunk_index=chunk_index
                         )
+                        if self._on_chunk_completed is not None:
+                            self._on_chunk_completed(chunk_result)
                         for success in chunk_result.successes:
                             self._aggregator.collect(job_id, success)
                         for failure in chunk_result.failures:
@@ -156,7 +180,17 @@ class JobManager:
 
                     chunk_index += 1
             finally:
+                # `finalize` transitions the job to COMPLETED/FAILED
+                # internally (via the aggregator). Fire the
+                # `job_state_transition` listener here, after the fact,
+                # since the aggregator owns that decision and doesn't know
+                # about JobManager's listener.
                 self._aggregator.finalize(job_id)
+                final_job = self._state_store.get_job(job_id)
+                if self._on_job_state_transition is not None and final_job is not None:
+                    self._on_job_state_transition(
+                        job_id, JobStatus.PROCESSING, final_job.status
+                    )
 
 
 if __name__ == "__main__":

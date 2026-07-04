@@ -13,6 +13,16 @@ Buffering is per-job so multiple jobs can be aggregated concurrently without
 interference. Progress counters (`StateStore.update_progress`) are updated on
 every `collect()` call (independent of flushing) so status polling reflects
 live progress even before a flush occurs.
+
+Phase 2 note (see docs/phase2_extensions.md): design.md's HLD conceptually
+attaches the `chunk_completed` event to the Result Aggregator. In this Phase
+1 implementation, `ResultAggregator.collect()` only ever sees individual
+`InferenceResult` / `FailureRecord` entries — it never receives a whole
+`ChunkResult` — so the concrete `on_chunk_completed` listener hook is
+implemented on `JobManager` instead, which does hold `ChunkResult` objects.
+This keeps the hook's payload (a full `ChunkResult`) faithful to the HLD
+while placing it where it can actually be fired without changing this
+class's collect()/finalize() contract.
 """
 
 from __future__ import annotations
